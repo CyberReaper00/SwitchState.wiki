@@ -25,6 +25,65 @@ A flake in NixOS can be considered as a main hub for all files, configurations a
 In the same way a flake is the main link in any architecture you might want to setup on your system with many branching paths and sources of truth and so you give the flake something pivotal or trivial to control based on your narrative to take care of its task of branching things out, while the branches take care of the tasks that they are supposed to
 
 But due to the modular and connected nature of flakes these can be used for other things as well such as getting the source code of a program from github, gitlab etc and then compiling it on your system or defining and setting up a docker container among other extensible things
+
+If you were to look at my flake,
+
+ ```
+{
+	 description = "Main Flake";
+	 inputs = { nixpkgs.url = "nixpkgs/nixos-25.05"; };
+	 outputs = { self, nixpkgs, ... }:
+	 
+    let
+		lib = nixpkgs.lib;
+    in {
+		nixosConfigurations = {
+			main-config = lib.nixosSystem {
+				system = "x84_64-linux";
+				modules = [ ./dwm_config.nix ];
+			};
+		};
+	};
+}
+```
+
+` description = "Main Flake"; `
+- In the flake, it is not necessary, but you can define simple description of what it is supposed to do
+- As you can see, I defined nothing
+
+` inputs = { nixpkgs.url = "nixpkgs/nixos-25.05"; }; `
+- This is the inputs attribute set where you can define all the inputs that the system might need to complete its function flow
+- An attribute set is basically like a defined dictionary in python, you have key-value pairs in `{}`, by a defined dictionary i mean that in python you can define a variable and place a dictionary in there and then use it throughout your code, but in nix the variable is pre-defined such as `inputs` and all you have to do is define its settings for the flake to use
+- In an attribute set the pairs put in must all be concluded with `;`, if that is not placed then nix will give an error on build or execution of any nix file
+- In a flake, many options are available and you can go through them in the following places at your leisure
+	- [NixOS Wiki](https://nixos.wiki/wiki/Flakes)
+	- [Flakes Handbook](https://nixos-and-flakes.thiscute.world/other-usage-of-flakes/intro)
+	- You could also use the `nix flake` command in the terminal to test different ways of running flakes
+- In the config you see the option of `nixpkgs.url` and what that is, is a method of the nixpkgs class which points to the specific url from which NixOS will be pulling all repos from which all your packages will be installed
+	- This specific option however is not necessary and if you dont know what to get then you can just do the following
+		` inputs = { nixpkgs; }; `
+		and it will just grab the latest versions of the packages you want to install
+
+` outputs = { self, nixpkgs, ... }: `
+- This option is here to take in all the inputs defined above to be used in the execution of the flake
+- As it is defined,
+	- `self` executes any flake related functions that might be deemed necessary upon a rebuild of the system, so basically the flake takes care of its own libraries and dependencies
+	
+	- `nixpkgs` gets all the packages that you have defined and then grabs those packages from the nixpkgs repo online and then compiles them on your system
+	
+	- `...` is there for posterity, if there is something else that is needed but you didnt know that it was needed, the `...` acts as a permission command to give NixOS control of the system to deal with any missing dependencies or modules on your behalf
+	
+	- `}:` at the end is how the output set is concluded
+
+`nixosConfigurations`
+- This does just as you would assume and handles all configurations on your system
+- As it is defined,
+	- `dwm-config` is the header that holds the config for my dwm setup
+		- `system` is the system architecture of your CPU whether it be
+			`x86_64`, `x86_32`, `aarch64`, `i686`, `powerpc64`, `riscv32`, `riscv64`, etc.
+		- `modules` holds all the files for my dwm config
+			- The module holds only one file because i have defined my entire config in that file and connected all other files/imports to that file so that I can keep my flake minimal and clean, but if you wish to do so then you can define the entire config for multiple configs all in this one flake, I have just seperated everything because thats what I want
+	- In the same fashion, I have defined the other configs
 ## The Nix Language in Detail
 In nix, the language, there are many nuances and differences compared to other more imperitive or procedural type of languages that many people are familiar with. Since it is a functional language the way of implementing code and furthermore can be quite alien to someone coming from a more normal background, a few examples have been given below to help you understand how things work here
 
