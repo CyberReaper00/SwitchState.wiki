@@ -1,250 +1,276 @@
-## What is Nix
-Nix is a language that was created by Eelco Dolstra in 2003, nix is a functional programming language which means that there are no statements in nix, everything is an expression and a function and everything must return a value
+# Nix Specification
+## Data Structures
+**Null:** null;
 
-Nix's primary goal was to solve dependency-hell and create a simple, robust method of creating a reproducible environment for any piece of software, written in any language, on any machine, anywhere in the world
+**int:** 123;
 
-Nix itself is a language that can take care of files, libraries, build systems and handle different types of automation to have one, single, clean method to take care of all tedium in a project so that you, the programmer, can just do you work
+**float:** 123.45;
 
-With that in mind, once you learn the language and understand the system and its nuances, you can get extremely close to that stated goal
+**string:** "hello";
 
-If you want to learn all the details of nix and how it functions and why it was created i would highly recommend reading the [PHD thesis](https://edolstra.github.io/pubs/phd-thesis.pdf) explaining everything
+**path:** ./file.txt | /home/username/file.nix
 
-But of course that is pretty long and can get boring, so for those of you who dont really care that much and just want the gist of it, heres a bunch of youtube videos
-- [Nix in 100 Seconds](https://www.youtube.com/watch?v=FJVFXsNzYZQ&pp=ygUWbml4IGZyb20gdGhlIGdyb3VuZCB1cA%3D%3D)
-- [NixOS: Everything Everywhere all at once](https://www.youtube.com/watch?v=CwfKlX3rA6E&pp=ygUSbml4IG5vIGJvaWxlcnBsYXRl)
-- [Nix from the ground up](https://www.youtube.com/watch?v=5D3nUU1OVx8&pp=ygUWbml4IGZyb20gdGhlIGdyb3VuZCB1cA%3D%3D)
+**variable:** name = "John";
 
-These should be plenty to understand the basics of nix and nixos to get started
-## What is NixOS
-NixOS is a linux distribution and was created alongside nix to not just manage individual projects on your system but to also have a reproducible and unbreakable way of managing you entire system, there is also nixpkgs which is the package-manager for nixos and other unix-like systems
+**boolean:** true/false;
 
-If you want to learn more, again i will mention the thesis or at least the videos to help you wrap your head around this system
-## What is a Flake
-A flake in NixOS can be considered as a main hub for all files, configurations and modules that you might want to use, for example if you are building a school then it would be wise to have a principal at the top telling coordinators what to do and when to do them, then they will tell teachers in their departments or sections of the school to do things this way by this time and in the end the teachers will do their job and this system ensures, as it should, that the students at the end get the result that they expect, to be bored out of their minds
+**list/array:** array = [123 123.45 "hello" variable ./file.nix];
 
-In the same way a flake is the main link in any architecture you might want to setup on your system with many branching paths and sources of truth and so you give the flake something pivotal or trivial to control based on your narrative to take care of its task of branching things out, while the branches take care of the tasks that they are supposed to
-
-But due to the modular and connected nature of flakes these can be used for other things as well such as getting the source code of a program from github, gitlab etc and then compiling it on your system or defining and setting up a docker container among other extensible things
-
-If you were to look at my flake,
-
- ```
+**attribute set/dictionary:**
 {
-	 description = "Main Flake";
-	 inputs = { nixpkgs.url = "nixpkgs/nixos-25.05"; };
-	 outputs = { self, nixpkgs, ... }:
-	 
-    let
+	"key1" = "value";
+	"key2" = 123;
+	"key3" = [123 123.45 "hello" variable_name];
+	"key4" = [
+		123 123.45
+		"hello" variable_name
+	];
+	"key5" = {
+		"another_key1" = "another_value";
+		"another_key2" = 456;
+		"another_key3" = [ some_data ["something more" 789] /home/username/folder1 ];
+	};
+}
+
+**function type1:**
+```
+func = a: b:
+	total = a + b;
+```
+
+**function type2:**
+```
+func = {a, b}:
+	total = a + b;
+```
+
+**lambda standalone:**
+```
+x: x + 1;
+```
+
+**lambda real-world example:**
+This gets all the filenames in a directory
+```
+nix_files = builtins.filter (p: lib.strings.hasSuffix ".nix" p)
+									(builtins.attrNames (builtins.readDir ./folder1));
+```
+
+**Steps**
+- `(builtins.readDir ./nix_files)`
+	- The `readDir` functions gets all the files in the folder `folder1`
+	- It returns an attribute set the looks like this
+		- { "file1.nix" = "regular"; "file2.nix" = "regular"; "regular" = "file1.txt"; "folder1" = "directory"; }
+		
+- `(builtins.attrNames [attribute set with key-value pairs])`
+	- It gets the attribute names from the generated list in the `readDir` lambda
+	
+- `(p: lib.strings.hasSuffix ".nix" p)`
+	- That is equivalent to this `(p) => (p.endsWith(".nix"))`
+	- It iterates through each value given by the `attrNames` function and places it in the variable `p`
+	- Then it uses the `hasSuffix` function to check if the current value has the suffix ".nix", its easier if you look at it like this
+	
+	- p = builtins.attrNames (builtins.readDir ./all_files);
+	- lib.strings.hasSuffix(".nix", p);
+	
+		- `hasSuffix` is a function and so `".nix"` and `p` are arguments that are being passed
+	- This function returns a boolean value
+	
+- `builtins.filter`
+	- This looks at the boolean value from the `hasSuffix` lambda and if that check says true then the value is passed through the filter and is saved in `nix_files` otherwise the value is discarded
+# NixOS
+This is the system that uses nix and its declarative approach to be configured and run
+
+NixOS is a system that has a different structure from other systems, the best way to look at it is in three parts
+
+**The Store**
+- The nix-store is basically the entire filesystem on nixos, it holds all the application binaries, libraries and any other dependency that the system or an application might need to function
+- This provides all the source code and dependencies on your system an isolated and containerized environment to function in
+- This allows for the user to have a system that is free of dependency-hell and any random or accidental interactions from something on the users system that was installed three years ago
+- The user can decided to build items locally on the system in the traditional manner and use the binaries as they are, but then that would defeat the purpose of using nixos in the first place
+- Even though you can build code, you cannot use binaries directly
+	- If you were to install a binary from the internet and place it on your system, the binary will not give an error but instead nixos will give an error since it doesnt know which dependencies this binary has and where they are, so it will refuse to run this program on the machine
+
+**The Configuration**
+- This is the method used to configure the system and everything on the system
+- At first the main method was to use a configuration.nix file and an update system called channels but that has been replaced with a new experimental method called flakes
+- Even though it is good enough to be considered complete the nix team has kept it as an experimental feature and every version of nixos actually comes without either out of the box
+- If you were to install nixos and go to their website to see the installation steps they will guide you to use the *legacy* system of one configuration file and the channel streams instead of using flakes, i guess they want to perfect the system before making it official so that the previous mess with channels doesnt happen again
+- In the configuration itself, which you will use whether your using the *original* method or the *experimental* method, you have to define everything that the system will use, here is a simple barebones config
+
+```
+{ config, lib, pkgs, ... }:
+let
+	{inherit pkgs}
+in
+{
+  imports =
+    [
+      ./hardware-configuration.nix # This is generated by default
+    ];
+
+  # Use the systemd-boot EFI boot loader.
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.efi.canTouchEfiVariables = true;
+
+  networking.hostName = "nixos";
+  networking.networkmanager.enable = true;
+
+  time.timeZone = "Europe/Amsterdam";
+
+  services.xserver.enable = true;
+  services.printing.enable = true;
+  
+  services = {
+	  pipewire = {
+		  enable = true;
+		  pulse.enable = true;
+	  };
+	  
+	  libinput.enable = true;
+	  openssh.enable = true;
+  };
+  
+  environment.systemPackages = [
+	  gcc
+	  vim
+	  ffmpeg
+	  firefox
+	  mousepad
+  ];
+}
+```
+
+- `{ config, lib, pkgs, ... }`
+	- This is for defining inputs into the configuration to let the system know what it should use to build the system, this is akin to using libraries in a programming language
+- `let ... in ...`
+	- This is the global scope of the file, any declarations or statements that need to be made are made in here and then automatically passed to the local scope of the `{...}` main function
+- `environment.systemPackages`
+	- This is a list/array of items that you need to define to install anything, there are ways to install packages from the command line, like the shell explained above, but the correct way is to define an application in here then go to the command line and type
+	- `sudo nixos-rebuild switch`
+	- This will rebuild a state of your system and now the new package is installed on your system and you can use it
+	- If you were to restart your system, you will see the generations screen where the previous state of the system and the new current state are shown
+	- If the new one is clicked then the system will open with the new app installed, if the old one is clicked then original state of the machine will be restored
+
+- You can generate a default config with `sudo nixos-generate-config` and go from there
+
+**The Temporary Environment**
+- In nixos there is the concept of an environment that is only accessible by the system and not any user, even the root user
+- Any user may enter the TE at any moment but may not use anything inside of it, meaning user1 can go into the TE and install packages and start system services and use them as they please
+- But if the user installs something in the TE and leaves then the installed packages is no longer accessible to the user and they will have to go back in to use that package
+- There are a few ways to use the TE but the most common method is to use the `nix shell` command to open a new temporary shell that is isolated from the rest of the system but also has access to everything it needs, sort of like `venv` in python
+- This is mostly used to keep clutter out of the user environment since everything gets removed once the user leaves the TE
+# Command Line Tools
+**nix:**
+- The language itself can be used in the command-line with the help of arguments, some of the most used arguments are
+
+	- repl
+		- This opens a repl in you can write, test and run nix code
+		
+	- eval
+		- This evaluates any nix expression given to it, prints and output or an error and then exits
+		
+	- flake
+		- This is used to parse flake.nix files and their contents to manage them, when typed a list of subcommands will be printed as a help message and those subcommands can be used to perform an action of a flake.nix file
+		
+	- develop
+		- This is used to go through the `devShells` command in a flake.nix file and get all the dependencies (compilers, libraries, fonts etc) and set up the build environment defined
+		- After building everything, the user will then be placed in a temporary shell environment where all the dependencies exist along with the finished derivation, but when the user exits that shell all access will be removed since those dependencies dont exist in the normal user environment but only in the temporary environment
+		
+	- shell
+		- This is used to install packages to the system but the package is never installed in the user environment but is installed in the nix-store
+		- When the package is installed, lets say htop, a new shell - the `nix shell` - will be opened in which you can use htop
+		- When you exit from that shell and try to use htop again, the environment will give an error since it never existed or was installed onto your system, so it was never in your PATH
+		- It was and is in the temporary `nix shell` environment
+		- Another command that is used in conjunction with this command is the `nix-garbage-collect` command
+- You can also use `man nix` to get help on all the nix arguments
+
+**nix-instantiate**
+- This also allows you to test nix code but without opening the repl
+- More help can be found with `man nix-instantiate`
+>[!example] Note
+> - Since nix is a functional language, it has no side-effects, meaning there is no way to do printf debugging in nix code, there is no print statement given as only expressions are allowed to be used
+> - A common use for nix-instantiate and the repl is to take code from your nix file and place it in one of these and run it to see the output and do printf debugging this way
+> - Otherwise you could look at the errors and figure out the problem, they are detailed enough
+
+**nix-collect-garbage**
+- This command is used primarily for getting rid of all the temporary packages that are no longer needed
+- It happens all the time that you might want to install something just to try it out and see if its actually any good or not
+- If you were to install or build many packages and tried them out but forgot where all their dependencies are or if youve deleted everything perfectly then the situation can become frustrating
+- When packages are installed with `nix shell` or locally built with `nix develop` then the `nix-collect-garbage` command can be run to delete everything or somethings from the temporary environment that is a part of nix and the nix-store
+- Lets say you installed a bunch of things for a month in shells to try them out and now your hard-drive is getting full, you can just run `nix-collect-garbage -d` and it will uninstall and remove all the packages that you have ever installed into the temp-env and any dependencies, if those were not being used by something else
+- This functionality allows for better exploration of the package manager ecosystem along with personal exploration of tools that you would want to use everyday
+- More help can be found with `man nix-collect-garbage`
+
+> [!note]
+> After using [nix-collect-garbage], even though it is not necessary, you should use
+> - [sudo nixos-rebuild boot --flake ./path/to/system/flake#name-of-config]
+> 
+> To clean up the boot-loader generation entries to stop yourself from picking a previous system-state when all of its dependencies have been deleted
+# Using Flakes
+- Flakes in nix are used through the command line
+- As shown above there are command line tools that are used to do most things on nixos, just like updating the system, but in flakes if you are to update the system you will use the following
+	- `sudo nixos-rebuild switch --flake ./path/to/the/system/flake#config-name`
+- This command is used to rebuild the system state according to the configuration file, if the file states that vim is to be installed then the command will build a new system state and then install the new package and then switch the user instantly to that new state or a generation as is called in nixos
+# Flake for building your system
+```
+{
+	description = "Main Flake";
+	inputs = { nixpkgs.url = "nixpkgs/nixos-25.05"; };
+
+	outputs = { self, nixpkgs, ... }:
+	let
 		lib = nixpkgs.lib;
-    in {
+	in
+	{
 		nixosConfigurations = {
 			main-config = lib.nixosSystem {
-				system = "x84_64-linux";
-				modules = [ ./dwm_config.nix ];
+				system  = "x84_64-linux";
+				modules = [
+					./app_list.nix
+					./network_settings.nix
+					./system_services.nix
+				];
 			};
 		};
 	};
 }
 ```
 
-` description = "Main Flake"; `
-- In the flake, it is not necessary, but you can define simple description of what it is supposed to do
-- As you can see, I defined nothing
+**inputs:**
+- This is used to define the system dependencies that the flake is supposed to use to start building the system
+- It is often simpler to think of a flake not as a file that has build-steps for making applications, but as a docker container that has build-steps to build define the system that the application is being built in and then to define the dependencies of the application and then the steps needed to build the application
+- In here you can and must define all the top-level/system-level dependencies that the application will need before the build can take place
+- By default 90% of the dependencies that any application will need on nixos or through nix will be available in some version in the `nixpkgs` module - you just need to place it as a dependency in `inputs` and then use the library modules as needed
+- One such module, as shown above, is the `lib` module and another module often used is the `builtins` module, but this is not really a module and more of the standard library in nix itself, so something like `builtins.readDir` can be used in the `outputs` section without any declaration
 
-` inputs = { nixpkgs.url = "nixpkgs/nixos-25.05"; }; `
-- This is the inputs attribute set where you can define all the inputs that the system might need to complete its function flow
-- An attribute set is basically like a defined dictionary in python, you have key-value pairs in `{}`, by a defined dictionary i mean that in python you can define a variable and place a dictionary in there and then use it throughout your code, but in nix the variable is pre-defined such as `inputs` and all you have to do is define its settings for the flake to use
-- In an attribute set the pairs put in must all be concluded with `;`, if that is not placed then nix will give an error on build or execution of any nix file
-- In a flake, many options are available and you can go through them in the following places at your leisure
-	- [NixOS Wiki](https://nixos.wiki/wiki/Flakes)
-	- [Flakes Handbook](https://nixos-and-flakes.thiscute.world/other-usage-of-flakes/intro)
-	- You could also use the `nix flake` command in the terminal to test different ways of running flakes
-- In the config you see the option of `nixpkgs.url` and what that is, is a method of the nixpkgs class which points to the specific url from which NixOS will be pulling all repos from which all your packages will be installed
-	- This specific option however is not necessary and if you dont know what to get then you can just do the following
-		` inputs = { nixpkgs; }; `
-		and it will just grab the latest versions of the packages you want to install
+**outputs:**
+- This section is used to define build steps that need to be taken by nix to create the package and the environment around it, after that it will just place the new package in the temporary PATH so you can use it like a normal install
 
-` outputs = { self, nixpkgs, ... }: `
-- This option is here to take in all the inputs defined above to be used in the execution of the flake
-- As it is defined,
-	- `self` executes any flake related functions that might be deemed necessary upon a rebuild of the system, so basically the flake takes care of its own libraries and dependencies
+- In the outputs section different types of modules define what this specific flake is going to be used for, you can place a `devShells` module to create a simple shell environment that has all the packages and libraries you want installed and also any scripts that you want to be executed upon entry of this new shell
+	- This is a nice way of defining and setting up an entire environment and its tooling with just one command of `nix develop .`
 	
-	- `nixpkgs` gets all the packages that you have defined and then grabs those packages from the nixpkgs repo online and then compiles them on your system
-	
-	- `...` is there for posterity, if there is something else that is needed but you didnt know that it was needed, the `...` acts as a permission command to give NixOS control of the system to deal with any missing dependencies or modules on your behalf
-	
-	- `}:` at the end is how the output set is concluded
+- There is also the `packages` module which just allows you to install packages directly
 
-`nixosConfigurations`
-- This does just as you would assume and handles all configurations on your system
-- As it is defined,
-	- `dwm-config` is the header that holds the config for my dwm setup
-		- `system` is the system architecture of your CPU whether it be
-			`x86_64`, `x86_32`, `aarch64`, `i686`, `powerpc64`, `riscv32`, `riscv64`, etc.
-		- `modules` holds all the files for my dwm config
-			- The module holds only one file because i have defined my entire config in that file and connected all other files/imports to that file so that I can keep my flake minimal and clean, but if you wish to do so then you can define the entire config for multiple configs all in this one flake, I have just seperated everything because thats what I want
-	- In the same fashion, I have defined the other configs
-## The Nix Language in Detail
-In nix, the language, there are many nuances and differences compared to other more imperitive or procedural type of languages that many people are familiar with. Since it is a functional language the way of implementing code and furthermore can be quite alien to someone coming from a more normal background, a few examples have been given below to help you understand how things work here
+- There are also other things that you can use but as is shown in the example above, `nixosConfigurations` can be used to configure the entire system
 
-### Normal file syntax
-```
-{ config, lib, pkgs, ... }:
+**nixosConfigurations:**
+- This is the module that is used to configure every aspect of the system from the architecture to the actual programs that will run on it, with this module you can get the full advantage of a nixos system, to make it fully reproducible
 
-{
-	users.users.nixos = {
-		isnormaluser = true;
-		extragroups = [ "wheel" "libvrtd" "lp" ]
-		shell = pkgs.fish;
-	};
-}
-```
+	**nixosSystem:**
+	- This is used to hold all the specific files and system details that are used to configure the underlying system, as is done in the `system` section to define this specific config for an `x86_64-linux` machine
 
-**Modules**
-`{ config, lib, pkgs, ... }:`
-- In the above example the first line is just a list of modules that nixos uses to build the system
-	- `config`: This is used to connect multiple configuration files together into one main configuration, as i have done so for my config
-	- `lib`: This points to the module and function library in nixos, this has modules that are used as a convenience to make the creation of a nix file simpler, this is not necessary in any sense but not using it for a large nix file, such as a package.nix, would make the task highly error-prone and unmaintainable
-	- `pkgs`: This points to the package repo of nixos, this is used to install any and all packages and their configurations onto your system
-	- `...`: This is used as a mechanism of both backwards and forwards compatibility for all modules and functions in the nixos ecosystem, so that a file.nix created five years ago is still able to work today and five years from now
-- There are other top-level modules that exist and that are used but since there are thousands of them i cant go through all of them, even though there is no single place where you can look at a list of all the top-level modules, you can still try to search for what youre looking for in [here](https://search.nixos.org/options?channel=25.05&)
-
-**Global Scope**
-` `
-- The empty space is actually not useless, it is the global scope in which all variables and functions are declared and then used in the code block below as i will show later
-
-**The main function**
+	**modules:**
+	- The `modules` section is just a list of files that have the configuration for your system
+	- These files are just the `configuration.nix` file seperated into multiple files, if you dont wish to have your config be in multiple files you can just as easily do this
 ```
 {
 	...
-}
-```
-- This is where all the functionality of the nix file is executed, it helps to think of it as the main function in C or GO, where if the code is not in here then it will not be executed
-
-### A Configuration Example
-The following is a more detailed example of the syntax, it can get a bit trippy so be sure to read thoroughly and take time understanding it
-```
-{ config, lib, pkgs, ... }
-let
-	t_val = true;
-	path1 = /home/nixos/Documents/file.sh;
 	
-	final_path = if builtins.pathExists path1 then
-		path1;
-	else
-		/home/nixos/Documents/new_file.sh;
+	modules = [ configuration.nix ];
 	
-	function_name = param1: param2: {
-		networking = {
-			hostName = param1;
-			networkManager.enable = param2;
-		};
-	};
-in
-{
-	boot.loader = { systemd-boot.enable = t_val;	}
-
-	function_name "nixos" t_val
-
-	system.activationScripts = {
-		script1.text = builtins.readFile final_path;
-	}
-}
-```
-- The above example shows a more in-depth configuration more akin to something that you would write to define the settings of programs and services on you system
-
-**Modules**
-` { config, lib, pkgs, ... } `
-- All the modules go at the top as discussed before
-
-**Global Scope**
-` let ... in `
-- The `let ... in` expression is an interesting bit of functional syntax since it allows for the declaration of almost anything from variables to code snippets to entire functions
-- The way this works is, is the user defined values that will be used later on in the main function
-- In a normal language it would take the values, store them in the variables and wait until it is called and needs to be used, at that point the language will get the data and use it wherever needed
-- In nix however and in the `let ... in` expression, the value is saved to the variable that is defined and then it is immediately passed to the main function where it is used, the storage step is completely skipped, that is why the `let ... in` expression is phrased as such
-- Let, these values be placed, in, here as the variable names have been defined for them
-
-**Variables**
-` t_val = true; `
-- It just contains the value `true` in the variable `t_val`
-
-` path1 = /home/nixos/Documents/file.sh; `
-- This shows the true purpose of using nix over another language
-- Nix allows for the direct usage of paths as first-class citizens such as variables, conditionals etc and gets the data of the file specified to be used within the configuration directly
-- When declaring a path, there is no need to place it in `'` or `"`, they are written as is in the form of either an absolute or relative path, in a nix file you shouldnt define a path, you should define a nix-path
-
-**Conditionals**
-` final_path = if builtins.pathExists path1 then `
-- This shows how an `if ... else if ... else` statement is handled within nix
-- In the statement a `builtins` function is used, these functions are provided by nix by default to aid in the usage of paths throughout a nix file, you can look at the list of all the `builtins` available in nix [here](https://nix.dev/manual/nix/2.28/language/builtins) and [here](https://noogle.dev/q?limit=100&page=1)
-
-**Functions**
-` function_name = param1: param2: { `
-- In nix a function always returns (or is supposed to return) an `attribute set`
-	- An `attribute set`, as defined beforehand, is just a `key-value pair`
-	- Also because of this necessity of a valid output, there are two ways a function can be written in nix
-	- The first method is what is shown above and explained below
-- If you structure the function incorrectly then nix will give an error because the returned output was not in the form of an `attribute set`
-- The way to make sure this occurs is really simple, look at what the function body looks like
-- If you function, as shown above, has a single key with many values then the final result will be an attribute set and all you have to do is to place it all in one encompassing body with this `{...}` just like you would for a normal function in any other language
-- However, if you are placing another function inside of this function, then the encompassing `{...}` should not be used as the interior function should return an attribute set, which in turn will be passed to the parent function, henceforth returning a valid output
-- The second type of function will discussed later on in `Font Settings`
-
-**The main function**
-` { ... } `
-- As is in C or C++ and other languages, nix also has a main function but you just write the `{}` without actually saying what it is or defining and inputs or outputs, nix takes care of that automatically - its a functional language, this is a function, whatever is placed in must be returned without any side-effects
-- The main function code block is pretty self explanatory
-- The `boot.loader` sets the boot loader settings
-- The network setting function is executed pretty cleanly as `function_name "nixos" t_val(true)` which would then expand out to be the code defined in the function beforehand
-- The `system.activationScripts` function just takes in a file and then executes it on startup before the user logs into the system
-
-### Options and Sub-modules
-- The actual methodology of when to place `equal_braces` and when to use a `.` is pretty simple
-- In nix, there is a system of options and sub-modules that is used to get and assign the settings and configurations of all programs and services on your system
-- A simple example of how these module trees can be structured is given below
-
-```
-option.module1.module1_1 = value;
-
-or
-
-option = {
-	module1 = {
-		module1_1 = value;
-	}
+	...
 }
 ```
 
-- Both of these methods of defining an option are correct and I have done so the second way so that I can reduce redundant code
-- For example, if we take the code below,
-
-```
-option.module1.module1_1 = value;
-option.module1.module1_2 = 'value';
-option.module1.module1_3 = 12;
-option.module2.module2_1 = true;
-option.module2.module2_2 = false;
-option.module2.module2_3 = ./new_folder/some_file.c;
-```
-
-Then the above is correct, but it can also be clearly written as such, for better readability
-
-```
-option = {
-	module1 = {
-		module1_1 = value;
-		module1_2 = 'value';
-		module1_3 = 12;
-	}
-	module2 = {
-		module2_1 = true;
-		module2_2 = false;
-		module2_3 = ./new_folder/some_file.c;
-	}
-}
-```
-
-- Some options have modules and some dont, like the description option as it only takes in a string value
-- If you ever need to figure out how to change a setting for a specific program then you can always check ` man configuration.nix ` in your terminal and then search for the program or setting with `/` or you can go check out [mynixos](mynixos.com) or ask someone on the [nixos discourse](discourse.nixos.org)
-- If even still you require a more deeper understanding of how all of this works and connects together, all the resources above are truly all you actually need to get started, but then again you can always watch more youtube videos - im sure that will never be counter-productive
+- The above flake will work the exact same as if it were seperated into multiple files and then connected together in the main flake
