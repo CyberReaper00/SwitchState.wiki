@@ -14,6 +14,7 @@ If you wish to learn more than what is provided here then the following resource
 - [NixOS discourse](https://discourse.nixos.org)
 - [Noogle](https://noogle.dev)
 - [Mynixos](https://mynixos.com)
+- [DevDocs.io (Offline Reference)](https://devdocs.io/nix/)
 
 For those of you who dont really care that much and just want the gist of it, here are a bunch of youtube videos
 - [Nix in 100 seconds](https://www.youtube.com/watch?v=FJVFXsNzYZQ&pp=ygUObml4IGluIDEwMCBzZWM%3D)
