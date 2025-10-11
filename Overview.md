@@ -215,7 +215,7 @@ in
 # Using Flakes
 - Flakes in nix are used through the command line
 - As shown above there are command line tools that are used to do most things on nixos, just like updating the system, but in flakes if you are to update the system you will use the following
-	- `sudo nixos-rebuild switch --flake ./path/to/the/system/flake#config-name`
+	- `sudo nixos-rebuild switch --flake ./path/to/the/system/flake#main-config`
 - This command is used to rebuild the system state according to the configuration file, if the file states that vim is to be installed then the command will build a new system state and then install the new package and then switch the user instantly to that new state or a generation as is called in nixos
 # Flake for building your system
 ```
