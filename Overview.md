@@ -1,22 +1,23 @@
 # Nix Specification
 ## Data Structures
-**Null:** null;
+**Null:** `null;`
 
-**int:** 123;
+**int:** `123;`
 
-**float:** 123.45;
+**float:** `123.45;`
 
-**string:** "hello";
+**string:** `"hello";`
 
-**path:** ./file.txt | /home/username/file.nix
+**path:** `./file.txt | /home/username/file.nix;`
 
-**variable:** name = "John";
+**variable:** `name = "John";`
 
-**boolean:** true/false;
+**boolean:** `true;` / `false;`
 
-**list/array:** array = [123 123.45 "hello" variable ./file.nix];
+**list/array:** `array = [123 123.45 "hello" variable ./file.nix];`
 
 **attribute set/dictionary:**
+```
 {
 	"key1" = "value";
 	"key2" = 123;
@@ -30,7 +31,8 @@
 		"another_key2" = 456;
 		"another_key3" = [ some_data ["something more" 789] /home/username/folder1 ];
 	};
-}
+};
+```
 
 **function type1:**
 ```
@@ -60,7 +62,7 @@ nix_files = builtins.filter (p: lib.strings.hasSuffix ".nix" p)
 - `(builtins.readDir ./nix_files)`
 	- The `readDir` functions gets all the files in the folder `folder1`
 	- It returns an attribute set the looks like this
-		- { "file1.nix" = "regular"; "file2.nix" = "regular"; "regular" = "file1.txt"; "folder1" = "directory"; }
+		- `{ "file1.nix" = "regular"; "file2.nix" = "regular"; "regular" = "file1.txt"; "folder1" = "directory"; };`
 		
 - `(builtins.attrNames [attribute set with key-value pairs])`
 	- It gets the attribute names from the generated list in the `readDir` lambda
@@ -69,10 +71,11 @@ nix_files = builtins.filter (p: lib.strings.hasSuffix ".nix" p)
 	- That is equivalent to this `(p) => (p.endsWith(".nix"))`
 	- It iterates through each value given by the `attrNames` function and places it in the variable `p`
 	- Then it uses the `hasSuffix` function to check if the current value has the suffix ".nix", its easier if you look at it like this
-	
-	- p = builtins.attrNames (builtins.readDir ./all_files);
-	- lib.strings.hasSuffix(".nix", p);
-	
+		```
+		p = builtins.attrNames (builtins.readDir ./all_files);
+		lib.strings.hasSuffix(".nix", p);
+		```
+		
 		- `hasSuffix` is a function and so `".nix"` and `p` are arguments that are being passed
 	- This function returns a boolean value
 	
@@ -101,7 +104,7 @@ NixOS is a system that has a different structure from other systems, the best wa
 ```
 { config, lib, pkgs, ... }:
 let
-	{inherit pkgs}
+	user = "nixos";
 in
 {
   imports =
@@ -113,7 +116,7 @@ in
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  networking.hostName = "nixos";
+  networking.hostName = user;
   networking.networkmanager.enable = true;
 
   time.timeZone = "Europe/Amsterdam";
@@ -131,7 +134,7 @@ in
 	  openssh.enable = true;
   };
   
-  environment.systemPackages = [
+  environment.systemPackages = with pkgs; [
 	  gcc
 	  vim
 	  ffmpeg
@@ -143,8 +146,10 @@ in
 
 - `{ config, lib, pkgs, ... }`
 	- This is for defining inputs into the configuration to let the system know what it should use to build the system, this is akin to using libraries in a programming language
+	
 - `let ... in ...`
 	- This is the global scope of the file, any declarations or statements that need to be made are made in here and then automatically passed to the local scope of the `{...}` main function
+	
 - `environment.systemPackages`
 	- This is a list/array of items that you need to define to install anything, there are ways to install packages from the command line, like the shell explained above, but the correct way is to define an application in here then go to the command line and type
 	- `sudo nixos-rebuild switch`
@@ -158,7 +163,7 @@ in
 - In nixos there is the concept of an environment that is only accessible by the system and not any user, even the root user
 - Any user may enter the TE at any moment but may not use anything inside of it, meaning user1 can go into the TE and install packages and start system services and use them as they please
 - But if the user installs something in the TE and leaves then the installed packages is no longer accessible to the user and they will have to go back in to use that package
-- There are a few ways to use the TE but the most common method is to use the `nix shell` command to open a new temporary shell that is isolated from the rest of the system but also has access to everything it needs, sort of like `venv` in python
+- There are a few ways to use the TE but the most common method is to use the `nix shell` or `nix-shell` command to open a new temporary shell that is isolated from the rest of the system but also has access to everything it needs, sort of like `venv` in python
 - This is mostly used to keep clutter out of the user environment since everything gets removed once the user leaves the TE
 # Command Line Tools
 **nix:**
@@ -185,15 +190,15 @@ in
 		- Another command that is used in conjunction with this command is the `nix-garbage-collect` command
 - You can also use `man nix` to get help on all the nix arguments
 
-**nix-instantiate**
+**nix-instantiate:**
 - This also allows you to test nix code but without opening the repl
 - More help can be found with `man nix-instantiate`
->[!example] Note
+>[!note]
 > - Since nix is a functional language, it has no side-effects, meaning there is no way to do printf debugging in nix code, there is no print statement given as only expressions are allowed to be used
 > - A common use for nix-instantiate and the repl is to take code from your nix file and place it in one of these and run it to see the output and do printf debugging this way
 > - Otherwise you could look at the errors and figure out the problem, they are detailed enough
 
-**nix-collect-garbage**
+**nix-collect-garbage:**
 - This command is used primarily for getting rid of all the temporary packages that are no longer needed
 - It happens all the time that you might want to install something just to try it out and see if its actually any good or not
 - If you were to install or build many packages and tried them out but forgot where all their dependencies are or if youve deleted everything perfectly then the situation can become frustrating
